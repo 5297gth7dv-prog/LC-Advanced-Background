@@ -566,6 +566,50 @@ final class CardSwitcher: NSObject, UIScrollViewDelegate,
                 item.customView = button
             }
         }
+                // PiP button: the official window bar exposes PiP only
+        // through its title menu, which this styling removes
+        // (title = nil). Add it back as a fourth glass button
+        // that toggles PiPManager for this window's scene VC.
+        if nav.rightBarButtonItems != nil,
+           nav.rightBarButtonItems?.count == 3 {
+            var config: UIButton.Configuration
+            if #available(iOS 26.0, *) { config = .glass() }
+            else { config = .gray() }
+            config.cornerStyle = .capsule
+            config.contentInsets = .zero
+            config.image = UIImage(systemName: "pip.enter")
+            let button = UIButton(configuration: config)
+            button.widthAnchor.constraint(
+                equalToConstant: 34).isActive = true
+            button.heightAnchor.constraint(
+                equalToConstant: 34).isActive = true
+            button.addAction(UIAction { [weak vc] _ in
+                guard let vc,
+                      let sceneVC = vc.value(
+                        forKey: "appSceneVC") as? NSObject,
+                      let managerClass = NSClassFromString(
+                        "PiPManager") as? NSObject.Type,
+                      let manager = managerClass.value(
+                        forKey: "shared") as? NSObject
+                else { return }
+                let active = (manager.value(forKey: "isPiP")
+                    as? NSNumber)?.boolValue == true
+                if active {
+                    _ = manager.perform(
+                        NSSelectorFromString("stopPiP"))
+                } else {
+                    _ = manager.perform(
+                        NSSelectorFromString("startPiPWithVC:"),
+                        with: sceneVC)
+                }
+            }, for: .touchUpInside)
+            let item = UIBarButtonItem(customView: button)
+            if #available(iOS 26.0, *) {
+                item.hidesSharedBackground = true
+            }
+            nav.rightBarButtonItems =
+                (nav.rightBarButtonItems ?? []) + [item]
+        }
         // Bottom-bar mode puts buttons on the left; only add
         // the icon when buttons are on the right (top bar).
         if nav.rightBarButtonItems != nil, let icon {
